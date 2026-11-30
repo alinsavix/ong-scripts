@@ -14,5 +14,9 @@ lapx
 gspread
 dateparser
 sqlalchemy
+# onglog.py: peewee 4 removed playhouse.sqlite_ext.SqliteExtDatabase;
+# pandas 3 changed defaults onglog.py predates.
+peewee<4
+pandas<3
 pyinstaller
 openpyxl
