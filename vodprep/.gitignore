@@ -5,3 +5,5 @@ last_processed_row.txt
 client_secret.json
 youtube_token.json
 youtube_videos.json
+youtube_uploads.json
+youtube_uploads.json.tmp

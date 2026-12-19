@@ -31,12 +31,13 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube",
 ]
 
-# Videos get uploaded by hand, and youtube names them after the file they came
-# from -- but it mangles the name on the way in, turning dashes, dots and
-# colons into spaces, so "JonathanOng 2026-08-21 v2852039660-seg1.mp4" arrives
-# as "JonathanOng 2026 08 21 v2852039660 ... seg1". Hence being relaxed about
-# separators. Trimmed videos have a timecode range in the middle of all that,
-# which we don't care about.
+# Videos get uploaded either by hand or by vodupload, and both name them after
+# the file they came from. Hand uploads get the name mangled on the way in --
+# youtube turns dashes, dots and colons into spaces, so
+# "JonathanOng 2026-08-21 v2852039660-seg1.mp4" arrives as
+# "JonathanOng 2026 08 21 v2852039660 ... seg1" -- while vodupload just uses
+# the filename as-is. Hence being relaxed about separators. Trimmed videos have
+# a timecode range in the middle of all that, which we don't care about.
 UPLOAD_TITLE_RE = re.compile(
     r"^JonathanOng\s+(?P<date>\d{4}[-\s]\d{2}[-\s]\d{2})\s+v(?P<vodid>\d+)(?P<rest>.*)$")
 SEGMENT_RE = re.compile(r"\bseg(?P<seg>\d+)\b")
@@ -189,7 +190,7 @@ def save_state(statefile: Path, state: Dict[str, List[Video]]) -> None:
     statefile.write_text(json.dumps(raw, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def get_youtube(client_secret: Path, tokenfile: Path) -> Any:
+def get_credentials(client_secret: Path, tokenfile: Path) -> Credentials:
     creds = None
     if tokenfile.exists():
         creds = Credentials.from_authorized_user_file(str(tokenfile), SCOPES)
@@ -212,6 +213,11 @@ def get_youtube(client_secret: Path, tokenfile: Path) -> Any:
         creds = flow.run_local_server(port=0)
 
     tokenfile.write_text(creds.to_json(), encoding="utf-8")
+    return creds
+
+
+def get_youtube(client_secret: Path, tokenfile: Path) -> Any:
+    creds = get_credentials(client_secret, tokenfile)
     return googleapiclient.discovery.build("youtube", "v3", credentials=creds)
 
 
