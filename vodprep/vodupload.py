@@ -86,6 +86,10 @@ RATE_RE = re.compile(
 RATE_PREFIXES = {"": 1, "k": 1e3, "m": 1e6, "g": 1e9}
 
 
+STALE_UPLOAD_NOTE = ("the half-finished video it left on the channel will need deleting,"
+                     " or vodpublish will find two copies")
+
+
 class UploadError(Exception):
     pass
 
@@ -519,6 +523,7 @@ def upload_file(session: requests.Session, vod: VodFile, metadata: Dict[str, Any
                     raise UploadError("youtube lost the upload session we just started")
 
                 print("    upload session has expired, starting again from the beginning")
+                print(f"    ({STALE_UPLOAD_NOTE})")
                 uri = ""
                 best = -1
 
@@ -740,14 +745,18 @@ def main(argv: List[str]) -> int:
                       " skipping")
                 continue
 
-            if channel is None:
-                channel = find_uploads(yt, args.max_uploads)
+            # youtube puts a video on the channel as soon as an upload starts,
+            # so one of our own unfinished uploads will turn up there too. We
+            # know better than the channel about those.
+            if rec is None or not rec.session_uri:
+                if channel is None:
+                    channel = find_uploads(yt, args.max_uploads)
 
-            match = [v for v in channel.get(vod.date, []) if v.part == vod.part]
-            if match:
-                print(f"  already on the channel as {match[0].orig_title!r}:"
-                      f" {VIDEO_URL.format(video_id=match[0].video_id)}")
-                continue
+                match = [v for v in channel.get(vod.date, []) if v.part == vod.part]
+                if match:
+                    print(f"  already on the channel as {match[0].orig_title!r}:"
+                          f" {VIDEO_URL.format(video_id=match[0].video_id)}")
+                    continue
 
         elif rec is not None and rec.video_id:
             print(f"  already uploaded ({VIDEO_URL.format(video_id=rec.video_id)}),"
@@ -759,12 +768,14 @@ def main(argv: List[str]) -> int:
         if rec is not None and rec.session_uri:
             if (rec.size, rec.mtime_ns) != (vod.size, vod.mtime_ns):
                 print("  file has changed since its upload was started, will start over")
+                print(f"  ({STALE_UPLOAD_NOTE})")
                 del uploads[vod.path.name]
             else:
                 try:
                     offset, video = query_progress(session, rec.session_uri, vod.size)
                 except SessionGone:
                     print("  earlier upload has expired, will start over")
+                    print(f"  ({STALE_UPLOAD_NOTE})")
                     del uploads[vod.path.name]
                 except (requests.RequestException, UploadError) as e:
                     print(f"  couldn't check on earlier upload ({e}), will try to resume it")
